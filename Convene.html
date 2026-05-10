@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Convene — calm conversation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --cc-paper:     #faf9f5;
+    --cc-ink:       #141413;
+    --cc-ember:     #d97757;
+    --cc-sky:       #6a9bcc;
+    --cc-sage:      #788c5d;
+    --cc-pencil:    #b0aea5;
+    --cc-dust:      #e8e6dc;
+    --cc-hair:      rgba(20,20,19,0.08);
+  }
+  html, body { margin: 0; padding: 0; background: #efece4; }
+  * { box-sizing: border-box; }
+
+  .poppins { font-family: 'Poppins', system-ui, -apple-system, sans-serif; }
+  .lora    { font-family: 'Lora', Georgia, serif; }
+
+  /* Generic chat host (the room behind the widget) — kept very quiet */
+  .host {
+    position: relative;
+    width: 100%; height: 100%;
+    background: #efece4;
+    overflow: hidden;
+    font-family: 'Poppins', system-ui, sans-serif;
+  }
+  .host-bar {
+    height: 52px;
+    border-bottom: 1px solid rgba(20,20,19,0.06);
+    display: flex; align-items: center; padding: 0 18px; gap: 12px;
+    background: rgba(255,255,255,0.4);
+  }
+  .host-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(20,20,19,0.12); }
+  .host-bar-name { font-size: 13px; color: rgba(20,20,19,0.45); font-weight: 500; }
+  .host-thread {
+    padding: 24px 22px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .host-line { height: 11px; border-radius: 6px; background: rgba(20,20,19,0.05); }
+  .host-line.short { width: 32%; }
+  .host-line.med   { width: 56%; }
+  .host-line.long  { width: 72%; }
+  .host-line.right { align-self: flex-end; background: rgba(20,20,19,0.07); }
+
+  /* Floating widget */
+  .widget {
+    position: absolute;
+    right: 24px; bottom: 24px;
+    width: 380px; height: 580px;
+    background: var(--cc-paper);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 40px -16px rgba(20,20,19,0.18);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: var(--cc-ink);
+  }
+  .widget-head {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--cc-hair);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 13px;
+    letter-spacing: 0.2px;
+    color: var(--cc-ink);
+  }
+  .brand-mark {
+    width: 18px; height: 18px; border-radius: 5px;
+    background: var(--cc-ink);
+    display: grid; place-items: center;
+    color: var(--cc-paper);
+    font-family: 'Lora', serif; font-style: italic; font-weight: 500; font-size: 11px;
+    line-height: 1;
+  }
+  .head-meta {
+    font-family: 'Poppins', sans-serif; font-size: 11px;
+    color: var(--cc-pencil);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .head-x {
+    width: 18px; height: 18px; display: grid; place-items: center;
+    color: var(--cc-pencil);
+  }
+
+  .widget-body {
+    flex: 1; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  .composer {
+    flex: 0 0 auto;
+    border-top: 1px solid var(--cc-hair);
+    padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .composer-field {
+    flex: 1;
+    font-family: 'Lora', serif;
+    font-size: 14px; line-height: 1.4;
+    color: var(--cc-pencil);
+    border: none; outline: none; background: transparent;
+  }
+  .composer-field.has-value { color: var(--cc-ink); font-style: normal; }
+  .composer-send {
+    width: 28px; height: 28px; border-radius: 9px;
+    background: var(--cc-ember);
+    color: #fff;
+    display: grid; place-items: center;
+    flex: 0 0 auto;
+  }
+  .composer-send.dim { background: var(--cc-dust); color: var(--cc-pencil); }
+
+  /* Bubbles */
+  .stream { padding: 18px 16px; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+  .stream.center { align-items: stretch; justify-content: center; padding: 24px 22px; }
+
+  .bubble {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 15px; line-height: 1.65;
+    color: var(--cc-ink);
+    max-width: 100%;
+  }
+  .bubble.assistant { color: var(--cc-ink); }
+  .bubble.user {
+    align-self: flex-end;
+    background: var(--cc-dust);
+    border-radius: 12px;
+    padding: 8px 12px;
+    max-width: 78%;
+    font-size: 14px; line-height: 1.55;
+  }
+  .speaker {
+    font-family: 'Poppins', sans-serif;
+    font-size: 10.5px; letter-spacing: 0.4px; text-transform: uppercase;
+    color: var(--cc-pencil); margin-bottom: 4px; font-weight: 500;
+  }
+
+  /* Chips (quick replies) */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 12.5px;
+    padding: 7px 14px; border-radius: 9px;
+    background: var(--cc-paper);
+    color: var(--cc-ink);
+    border: 1px solid var(--cc-hair);
+    line-height: 1; cursor: pointer;
+  }
+  .chip.ember { background: var(--cc-ember); color: #fff; border-color: var(--cc-ember); }
+
+  /* Option cards */
+  .option {
+    border: 1px solid var(--cc-hair);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--cc-paper);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .option-row1 {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  }
+  .option-name {
+    font-family: 'Lora', serif; font-size: 16px; font-weight: 500; color: var(--cc-ink);
+    letter-spacing: -0.1px;
+  }
+  .option-meta {
+    font-family: 'Poppins', sans-serif; font-size: 11px; color: var(--cc-pencil);
+    letter-spacing: 0.1px; font-weight: 500;
+  }
+  .option-when {
+    font-family: 'Poppins', sans-serif; font-size: 12.5px; font-weight: 500;
+    color: var(--cc-ink); display: flex; align-items: center; gap: 8px;
+  }
+  .option-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'Poppins', sans-serif; font-size: 10.5px; font-weight: 500;
+    color: var(--cc-sky);
+    padding: 3px 8px; border-radius: 9px;
+    background: rgba(106,155,204,0.10);
+    letter-spacing: 0.2px;
+  }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  /* Poll */
+  .poll-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
+  .poll-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  }
+  .poll-label {
+    font-family: 'Lora', serif; font-size: 14.5px; color: var(--cc-ink);
+  }
+  .poll-count {
+    font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 500; color: var(--cc-pencil);
+    letter-spacing: 0.2px;
+  }
+  .poll-track {
+    height: 3px; border-radius: 2px; background: var(--cc-dust);
+    overflow: hidden;
+  }
+  .poll-fill {
+    height: 100%; background: var(--cc-ember); border-radius: 2px;
+  }
+  .poll-voters {
+    font-family: 'Poppins', sans-serif; font-size: 11px; color: var(--cc-pencil);
+    letter-spacing: 0.6px; text-transform: uppercase; font-weight: 500;
+  }
+  .waiting {
+    font-family: 'Lora', serif; font-style: italic; font-size: 13px;
+    color: var(--cc-pencil); padding-top: 4px;
+  }
+
+  /* Locked plan header */
+  .plan-header {
+    flex: 0 0 auto;
+    border-left: 3px solid var(--cc-sage);
+    padding: 14px 16px 14px 14px;
+    background: var(--cc-paper);
+    border-bottom: 1px solid var(--cc-hair);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .plan-state {
+    font-family: 'Poppins', sans-serif; font-size: 10px; font-weight: 600;
+    color: var(--cc-sage); letter-spacing: 0.7px; text-transform: uppercase;
+  }
+  .plan-title {
+    font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 15px;
+    color: var(--cc-ink); letter-spacing: -0.1px;
+  }
+  .plan-when {
+    font-family: 'Lora', serif; font-size: 14px; color: var(--cc-ink);
+  }
+  .plan-where {
+    font-family: 'Lora', serif; font-style: italic; font-size: 13px; color: var(--cc-pencil);
+  }
+  .plan-actions { display: flex; gap: 8px; padding-top: 6px; }
+  .btn-ember {
+    font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 12px;
+    padding: 7px 12px; border-radius: 9px;
+    background: var(--cc-ember); color: #fff; border: none;
+    line-height: 1; cursor: pointer;
+  }
+  .btn-ghost {
+    font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 12px;
+    padding: 7px 12px; border-radius: 9px;
+    background: transparent; color: var(--cc-ink);
+    border: 1px solid var(--cc-hair);
+    line-height: 1; cursor: pointer;
+  }
+
+  /* Empty greeting layout */
+  .greeting-wrap {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 28px 28px;
+    text-align: center;
+  }
+  .greeting-prompt {
+    font-family: 'Lora', serif; font-size: 22px; line-height: 1.35;
+    color: var(--cc-ink); letter-spacing: -0.3px; margin-bottom: 22px;
+    text-wrap: balance;
+  }
+  .greeting-sub {
+    font-family: 'Lora', serif; font-style: italic; font-size: 13px;
+    color: var(--cc-pencil); margin-bottom: 26px;
+  }
+
+  /* Recap */
+  .recap-wrap {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 32px;
+    text-align: center; gap: 18px;
+  }
+  .recap-line {
+    font-family: 'Lora', serif; font-style: italic; font-size: 17px;
+    line-height: 1.55; color: var(--cc-ink); letter-spacing: -0.1px;
+    text-wrap: balance;
+  }
+  .recap-rule { width: 56px; height: 1px; background: var(--cc-hair); }
+
+  /* Plans inbox */
+  .head-icon {
+    width: 22px; height: 22px; border-radius: 7px;
+    display: grid; place-items: center;
+    color: var(--cc-pencil);
+    cursor: pointer;
+  }
+  .head-icon.active { background: var(--cc-dust); color: var(--cc-ink); }
+  .head-icon .pip {
+    position: absolute; transform: translate(7px,-7px);
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--cc-ember);
+    box-shadow: 0 0 0 1.5px var(--cc-paper);
+  }
+  .head-icon-wrap { position: relative; display: inline-grid; }
+
+  .plans-tabs {
+    flex: 0 0 auto;
+    display: flex; gap: 18px;
+    padding: 12px 18px 0;
+    border-bottom: 1px solid var(--cc-hair);
+    font-family: 'Poppins', sans-serif; font-size: 12px; font-weight: 500;
+    color: var(--cc-pencil);
+    letter-spacing: 0.2px;
+  }
+  .plans-tab {
+    padding: 6px 0 10px;
+    border-bottom: 1.5px solid transparent;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .plans-tab.is-on {
+    color: var(--cc-ink);
+    border-bottom-color: var(--cc-ink);
+  }
+  .plans-tab .num {
+    font-family: 'Poppins', sans-serif; font-size: 10.5px; font-weight: 500;
+    color: var(--cc-pencil);
+    background: var(--cc-dust);
+    padding: 1px 6px; border-radius: 999px; line-height: 1.4;
+  }
+  .plans-tab.is-on .num { color: var(--cc-ink); }
+  .plans-tab .num.alert { background: rgba(217,119,87,0.14); color: var(--cc-ember); }
+
+  .plans-scroll {
+    flex: 1; overflow: auto; padding: 14px 16px 18px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .plans-section-label {
+    font-family: 'Poppins', sans-serif; font-size: 10px; font-weight: 600;
+    letter-spacing: 0.9px; text-transform: uppercase;
+    color: var(--cc-pencil);
+    margin-bottom: 8px;
+  }
+  .plan-card {
+    border: 1px solid var(--cc-hair);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--cc-paper);
+    display: flex; flex-direction: column; gap: 4px;
+    cursor: pointer;
+  }
+  .plan-card + .plan-card { margin-top: 8px; }
+  .plan-card.active   { border-left: 3px solid var(--cc-sage); padding-left: 12px; }
+  .plan-card.pending  { border-left: 3px solid var(--cc-ember); padding-left: 12px; }
+  .plan-card.past     { background: transparent; border-color: transparent; padding-left: 0; padding-right: 0; border-bottom: 1px solid var(--cc-hair); border-radius: 0; }
+  .plan-card-row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  }
+  .plan-card-title {
+    font-family: 'Lora', serif; font-size: 15px; font-weight: 500;
+    color: var(--cc-ink); letter-spacing: -0.1px;
+  }
+  .plan-card-when {
+    font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 500;
+    color: var(--cc-pencil); letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .plan-card-where {
+    font-family: 'Lora', serif; font-style: italic; font-size: 13px;
+    color: var(--cc-pencil);
+  }
+  .plan-card-status {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'Poppins', sans-serif; font-size: 10.5px; font-weight: 500;
+    letter-spacing: 0.3px;
+    margin-top: 4px;
+  }
+  .status-sage  { color: var(--cc-sage); }
+  .status-ember { color: var(--cc-ember); }
+  .status-pencil { color: var(--cc-pencil); }
+  .plan-card.past .plan-card-title { color: rgba(20,20,19,0.55); font-weight: 400; }
+
+  .plans-empty-soft {
+    font-family: 'Lora', serif; font-style: italic; font-size: 13px;
+    color: var(--cc-pencil); padding: 4px 2px 0;
+  }
+
+  /* Caption strip below each widget */
+  .caption {
+    position: absolute; left: 24px; bottom: 24px;
+    font-family: 'Poppins', sans-serif;
+    color: rgba(20,20,19,0.55); max-width: 360px;
+  }
+  .caption .step {
+    font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--cc-ember);
+    margin-bottom: 6px;
+  }
+  .caption .ttl {
+    font-size: 15px; font-weight: 500; color: var(--cc-ink); letter-spacing: -0.2px;
+    margin-bottom: 4px;
+  }
+  .caption .des {
+    font-size: 12.5px; line-height: 1.5; font-family: 'Lora', serif; color: rgba(20,20,19,0.55);
+  }
+
+  /* Outer canvas — six widget cells side by side */
+  .canvas {
+    display: grid;
+    grid-template-columns: repeat(6, 880px);
+    gap: 0;
+    padding: 0;
+  }
+  .cell {
+    position: relative;
+    width: 880px; height: 720px;
+    border-right: 1px solid rgba(20,20,19,0.06);
+  }
+  .cell:last-child { border-right: none; }
+
+  .top-banner {
+    padding: 28px 32px 18px;
+    border-bottom: 1px solid rgba(20,20,19,0.06);
+    background: var(--cc-paper);
+  }
+  .top-banner h1 {
+    font-family: 'Lora', serif; font-style: italic; font-weight: 500;
+    font-size: 30px; color: var(--cc-ink); margin: 0 0 6px; letter-spacing: -0.4px;
+  }
+  .top-banner p {
+    font-family: 'Lora', serif; font-size: 14px; color: rgba(20,20,19,0.6);
+    margin: 0; max-width: 720px; line-height: 1.55;
+  }
+  .palette-row {
+    display: flex; gap: 14px; padding: 14px 32px 22px; align-items: center;
+    background: var(--cc-paper);
+    border-bottom: 1px solid rgba(20,20,19,0.06);
+    font-family: 'Poppins', sans-serif; font-size: 11px; color: var(--cc-pencil);
+    letter-spacing: 0.4px;
+  }
+  .swatch { display: flex; align-items: center; gap: 6px; }
+  .sw {
+    width: 14px; height: 14px; border-radius: 4px;
+    box-shadow: inset 0 0 0 1px rgba(20,20,19,0.08);
+  }
+
+  ::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<div class="top-banner">
+  <h1>Convene</h1>
+  <p>A chat widget that helps a group go from <em>"we should hang out"</em> to a confirmed plan — quietly. Six states. The last is the plans inbox — where the group catches up on what's active, what's still being decided, and what's already happened. Floating widget, 380 × 580, anchored bottom-right of a generic chat host.</p>
+</div>
+
+<div class="palette-row">
+  <span class="swatch"><span class="sw" style="background:var(--cc-paper)"></span> Paper</span>
+  <span class="swatch"><span class="sw" style="background:var(--cc-ink)"></span> Ink</span>
+  <span class="swatch"><span class="sw" style="background:var(--cc-ember)"></span> Ember</span>
+  <span class="swatch"><span class="sw" style="background:var(--cc-sky)"></span> Slate Sky</span>
+  <span class="swatch"><span class="sw" style="background:var(--cc-sage)"></span> Sage</span>
+  <span class="swatch"><span class="sw" style="background:var(--cc-pencil)"></span> Pencil</span>
+  <span class="swatch"><span class="sw" style="background:var(--cc-dust)"></span> Dust</span>
+  <span style="margin-left:auto; font-style:italic; font-family:'Lora',serif; font-size:12px; color:var(--cc-pencil);">Poppins · Lora · 16/12/9 radii · one shadow</span>
+</div>
+
+<div style="overflow-x: auto;">
+<div class="canvas">
+
+  <!-- ── 1 · GREETING ─────────────────────────────────────────── -->
+  <div class="cell">
+    <div class="host">
+      <div class="host-bar"><div class="host-dot"></div><div class="host-bar-name">friends · 5 people</div></div>
+      <div class="host-thread">
+        <div class="host-line short"></div>
+        <div class="host-line med right"></div>
+        <div class="host-line long"></div>
+        <div class="host-line short right"></div>
+        <div class="host-line med"></div>
+      </div>
+
+      <div class="widget" id="w1">
+        <div class="widget-head">
+          <div class="brand"><span class="brand-mark">c</span> Convene</div>
+          <div class="head-meta">
+            <span>5 in this room</span>
+            <span class="head-x"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+
+        <div class="widget-body">
+          <div class="greeting-wrap">
+            <div class="greeting-prompt">What are we planning?</div>
+            <div class="chips" style="justify-content:center;">
+              <div class="chip">Dinner</div>
+              <div class="chip">Drinks</div>
+              <div class="chip">Something later this week</div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="composer-field">Tell Convene what you have in mind…</div>
+            <div class="composer-send dim"><svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 6.5h9M7 2.5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        <div class="step">01 · Greeting</div>
+        <div class="ttl">The empty room</div>
+        <div class="des">Three quick-replies, a soft prompt, nothing else. The room is empty on purpose.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 2 · PROPOSING OPTIONS ────────────────────────────────── -->
+  <div class="cell">
+    <div class="host">
+      <div class="host-bar"><div class="host-dot"></div><div class="host-bar-name">friends · 5 people</div></div>
+      <div class="host-thread">
+        <div class="host-line short"></div>
+        <div class="host-line med right"></div>
+        <div class="host-line long"></div>
+        <div class="host-line short right"></div>
+      </div>
+
+      <div class="widget">
+        <div class="widget-head">
+          <div class="brand"><span class="brand-mark">c</span> Convene</div>
+          <div class="head-meta">
+            <span>Reading the chat</span>
+            <span class="head-x"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+
+        <div class="widget-body">
+          <div class="stream">
+            <div class="bubble user">a dinner before sat would be nice</div>
+
+            <div class="bubble assistant">
+              <div class="speaker">Convene</div>
+              A few that could work for most of you. Saturday looks open for everyone.
+            </div>
+
+            <!-- Time slots -->
+            <div class="option">
+              <div class="option-row1">
+                <div class="option-when"><span class="dot" style="color:var(--cc-pencil)"></span> Friday · 7:00 PM</div>
+                <div class="option-tag">3 of 5 free</div>
+              </div>
+              <div class="option-meta">Sam &amp; Priya have late calls</div>
+            </div>
+
+            <div class="option" style="border-color: rgba(106,155,204,0.4);">
+              <div class="option-row1">
+                <div class="option-when"><span class="dot" style="color:var(--cc-sky)"></span> Saturday · 7:30 PM</div>
+                <div class="option-tag">5 of 5 free</div>
+              </div>
+              <div class="option-meta">Best fit so far</div>
+            </div>
+
+            <div class="bubble assistant">
+              And two places I think would suit. Both quiet enough to hear each other.
+            </div>
+
+            <div class="option">
+              <div class="option-row1">
+                <div class="option-name lora">Casa Luna</div>
+                <div class="option-meta">12 min walk</div>
+              </div>
+              <div class="option-meta">Northern Italian · books up by Thursday</div>
+            </div>
+            <div class="option">
+              <div class="option-row1">
+                <div class="option-name lora">The Lambert Room</div>
+                <div class="option-meta">8 min walk</div>
+              </div>
+              <div class="option-meta">Wine bar · small plates</div>
+            </div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-field">Reply…</div>
+            <div class="composer-send dim"><svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 6.5h9M7 2.5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        <div class="step">02 · Proposing</div>
+        <div class="ttl">Three slots, two places</div>
+        <div class="des">Compact option cards. Lora for venue names, Poppins for the metadata. One Slate Sky chip carries the signal.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 3 · VOTING IN PROGRESS ───────────────────────────────── -->
+  <div class="cell">
+    <div class="host">
+      <div class="host-bar"><div class="host-dot"></div><div class="host-bar-name">friends · 5 people</div></div>
+      <div class="host-thread">
+        <div class="host-line short"></div>
+        <div class="host-line med right"></div>
+        <div class="host-line long"></div>
+      </div>
+
+      <div class="widget">
+        <div class="widget-head">
+          <div class="brand"><span class="brand-mark">c</span> Convene</div>
+          <div class="head-meta">
+            <span>Poll · 3 of 5</span>
+            <span class="head-x"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+
+        <div class="widget-body">
+          <div class="stream">
+            <div class="bubble assistant">
+              <div class="speaker">Convene</div>
+              I narrowed to two. Tap the one that works.
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div class="poll-row">
+                <div class="poll-head">
+                  <span class="poll-label lora"><strong style="font-weight:500;">Casa Luna</strong> · Sat 7:30</span>
+                  <span class="poll-count">2 votes</span>
+                </div>
+                <div class="poll-track"><div class="poll-fill" style="width:67%;"></div></div>
+                <div class="poll-voters">M · J</div>
+              </div>
+
+              <div class="poll-row">
+                <div class="poll-head">
+                  <span class="poll-label lora"><strong style="font-weight:500;">The Lambert Room</strong> · Sat 8:00</span>
+                  <span class="poll-count">1 vote</span>
+                </div>
+                <div class="poll-track"><div class="poll-fill" style="width:33%;"></div></div>
+                <div class="poll-voters">A</div>
+              </div>
+
+              <div class="waiting">Waiting on 2 of 5 — Sam, Priya.</div>
+            </div>
+
+            <div class="bubble user">i'd lean casa luna</div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-field">Reply…</div>
+            <div class="composer-send dim"><svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 6.5h9M7 2.5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        <div class="step">03 · Voting</div>
+        <div class="ttl">Calm pressure</div>
+        <div class="des">Ember-filled bars on a Dust track. Initials, not avatars. The waiting line is italic Lora — a quiet cue, not a deadline.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 4 · PLAN LOCKED IN ──────────────────────────────────── -->
+  <div class="cell">
+    <div class="host">
+      <div class="host-bar"><div class="host-dot"></div><div class="host-bar-name">friends · 5 people</div></div>
+      <div class="host-thread">
+        <div class="host-line short"></div>
+        <div class="host-line med right"></div>
+        <div class="host-line long"></div>
+      </div>
+
+      <div class="widget">
+        <div class="widget-head">
+          <div class="brand"><span class="brand-mark">c</span> Convene</div>
+          <div class="head-meta">
+            <span>Locked in</span>
+            <span class="head-icon-wrap"><span class="head-icon" title="Plans"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 3.5h8M2.5 6.5h8M2.5 9.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span><span class="pip"></span></span>
+            <span class="head-x"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+
+        <div class="plan-header">
+          <div class="plan-state">Confirmed by 5</div>
+          <div class="plan-title">Saturday dinner</div>
+          <div class="plan-when">Saturday · 7:30 PM</div>
+          <div class="plan-where">Casa Luna — 14 Powell St.</div>
+          <div class="plan-actions">
+            <button class="btn-ember">Add to calendar</button>
+            <button class="btn-ghost">Directions</button>
+          </div>
+        </div>
+
+        <div class="widget-body">
+          <div class="stream">
+            <div class="bubble user">booked under my name 7:30 sat</div>
+            <div class="bubble assistant">
+              <div class="speaker">Convene</div>
+              Noted. I'll quietly remind the group Saturday morning.
+            </div>
+            <div class="bubble user">perfect</div>
+            <div class="bubble user" style="align-self:flex-start; background:transparent; padding:0; color:var(--cc-pencil); font-style:italic; font-size:13px;">
+              <span class="speaker" style="margin:0 0 2px;">Asha</span>
+              should i bring wine?
+            </div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-field">Reply…</div>
+            <div class="composer-send"><svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 6.5h9M7 2.5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        <div class="step">04 · Locked in</div>
+        <div class="ttl">The plan anchors the room</div>
+        <div class="des">Sage left-edge accent. The plan promotes itself to a persistent header; the conversation continues normally beneath it.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 5 · AFTERMATH / RECAP ─────────────────────────────────── -->
+  <div class="cell">
+    <div class="host">
+      <div class="host-bar"><div class="host-dot"></div><div class="host-bar-name">friends · 5 people</div></div>
+      <div class="host-thread">
+        <div class="host-line short"></div>
+        <div class="host-line med right"></div>
+        <div class="host-line long"></div>
+      </div>
+
+      <div class="widget">
+        <div class="widget-head">
+          <div class="brand"><span class="brand-mark">c</span> Convene</div>
+          <div class="head-meta">
+            <span>Sunday morning</span>
+            <span class="head-icon-wrap"><span class="head-icon" title="Plans"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 3.5h8M2.5 6.5h8M2.5 9.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></span>
+            <span class="head-x"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+
+        <div class="widget-body">
+          <div class="recap-wrap">
+            <div class="recap-line">Saturday dinner at Casa Luna —<br/>confirmed by 5.</div>
+            <div class="recap-rule"></div>
+            <div class="chip">Plan another?</div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-field">Or just type something…</div>
+            <div class="composer-send dim"><svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 6.5h9M7 2.5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        <div class="step">05 · Aftermath</div>
+        <div class="ttl">Witness, don't celebrate</div>
+        <div class="des">A serif italic recap, a hairline rule, a single chip. The room returns to stillness.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 6 · PLANS INBOX ─────────────────────────────────────── -->
+  <div class="cell">
+    <div class="host">
+      <div class="host-bar"><div class="host-dot"></div><div class="host-bar-name">friends · 5 people</div></div>
+      <div class="host-thread">
+        <div class="host-line short"></div>
+        <div class="host-line med right"></div>
+        <div class="host-line long"></div>
+        <div class="host-line short right"></div>
+      </div>
+
+      <div class="widget">
+        <div class="widget-head">
+          <div class="brand"><span class="brand-mark">c</span> Convene</div>
+          <div class="head-meta">
+            <span>friends · 5 people</span>
+            <span class="head-icon-wrap"><span class="head-icon active" title="Plans"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.5 3.5h8M2.5 6.5h8M2.5 9.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></span>
+            <span class="head-x"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          </div>
+        </div>
+
+        <div class="plans-tabs">
+          <div class="plans-tab is-on">Active <span class="num">1</span></div>
+          <div class="plans-tab">Pending <span class="num alert">2</span></div>
+          <div class="plans-tab">Past <span class="num">7</span></div>
+        </div>
+
+        <div class="widget-body">
+          <div class="plans-scroll">
+
+            <!-- ACTIVE -->
+            <div>
+              <div class="plans-section-label">Active · happening soon</div>
+              <div class="plan-card active">
+                <div class="plan-card-row">
+                  <div class="plan-card-title">Saturday dinner</div>
+                  <div class="plan-card-when">Sat · 7:30 PM</div>
+                </div>
+                <div class="plan-card-where">Casa Luna — 14 Powell St.</div>
+                <div class="plan-card-status status-sage">
+                  <span class="dot"></span> Confirmed by 5 · in 2 days
+                </div>
+              </div>
+            </div>
+
+            <!-- PENDING -->
+            <div>
+              <div class="plans-section-label">Pending · still deciding</div>
+              <div class="plan-card pending">
+                <div class="plan-card-row">
+                  <div class="plan-card-title">Hike on Mt. Tam</div>
+                  <div class="plan-card-when">Sun · TBD</div>
+                </div>
+                <div class="plan-card-where">Picking a trailhead</div>
+                <div class="plan-card-status status-ember">
+                  <span class="dot"></span> Waiting on you · 3 of 5 voted
+                </div>
+              </div>
+              <div class="plan-card pending">
+                <div class="plan-card-row">
+                  <div class="plan-card-title">Movie night</div>
+                  <div class="plan-card-when">Next week</div>
+                </div>
+                <div class="plan-card-where">Two films on the table</div>
+                <div class="plan-card-status status-pencil">
+                  <span class="dot"></span> Waiting on Sam, Priya
+                </div>
+              </div>
+            </div>
+
+            <!-- PAST -->
+            <div>
+              <div class="plans-section-label">Past</div>
+              <div class="plan-card past">
+                <div class="plan-card-row">
+                  <div class="plan-card-title">Brunch at Foxtail</div>
+                  <div class="plan-card-when">Apr 27</div>
+                </div>
+              </div>
+              <div class="plan-card past">
+                <div class="plan-card-row">
+                  <div class="plan-card-title">Concert · Bottom Line</div>
+                  <div class="plan-card-when">Apr 14</div>
+                </div>
+              </div>
+              <div class="plan-card past">
+                <div class="plan-card-row">
+                  <div class="plan-card-title">Drinks at The Lambert Room</div>
+                  <div class="plan-card-when">Apr 2</div>
+                </div>
+              </div>
+              <div class="plans-empty-soft">+ 4 more, earlier this year</div>
+            </div>
+
+          </div>
+
+          <div class="composer">
+            <div class="composer-field">Plan something new…</div>
+            <div class="composer-send dim"><svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 6.5h9M7 2.5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        <div class="step">06 · Plans inbox</div>
+        <div class="ttl">One tap from anywhere</div>
+        <div class="des">The small list icon in the header opens the group's plans — Active (Sage), Pending (Ember when you're holding things up), and Past (quiet, hairline-ruled). Always one tap away from any state.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Alfie — planning agent inside Loop</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #E9E7E1; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  @keyframes caret { 0%,50%{opacity:1} 50.01%,100%{opacity:0} }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="chat-shell.jsx"></script>
+<script type="text/babel" src="alfie-bubbles.jsx"></script>
+<script type="text/babel" src="screens-flow.jsx"></script>
+<script type="text/babel" src="screens-sheets.jsx"></script>
+<script type="text/babel" src="screens-end.jsx"></script>
+
+<script type="text/babel">
+const W = 390, H = 844;
+
+function Caption({ no, title, sub }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: '#7A7B70', letterSpacing: 1, textTransform: 'uppercase' }}>Screen {no}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: '#23211C', letterSpacing: -0.2 }}>{title}</div>
+      {sub && <div style={{ fontSize: 12, color: '#6B6F73', maxWidth: 360, lineHeight: 1.35 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <div>
+      <div style={{
+        position: 'fixed', top: 16, left: 24, zIndex: 100,
+        fontFamily: '-apple-system,system-ui', pointerEvents: 'none',
+      }}>
+        <div style={{ fontSize: 22, fontWeight: 700, color: '#23211C', letterSpacing: -0.5 }}>Alfie</div>
+        <div style={{ fontSize: 13, color: '#6B6F73', maxWidth: 540, lineHeight: 1.4 }}>
+          A planning agent that lives as widgets inside group chats. Prototype host: <strong>Loop</strong>, an original messenger.
+          Story across screens 1–13: Maya, Jay, Sam &amp; Riya plan a Friday dinner.
+        </div>
+      </div>
+
+      <DesignCanvas>
+        <DCSection id="entry" title="Entry" subtitle="Dormant chat → summon → first-run setup">
+          <DCArtboard id="s01" label="01 · Dormant chat — Wed afternoon" width={W} height={H}><Screen1Dormant/></DCArtboard>
+          <DCArtboard id="s02" label="02 · The summon · @Alfie + intro bubble" width={W} height={H}><Screen2Summon/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="settings" title="Settings sheet" subtitle="The shared, group-visible configuration. Light + dark.">
+          <DCArtboard id="s03a" label="03a · Settings — light" width={W} height={H}><Screen3Settings/></DCArtboard>
+          <DCArtboard id="s03b" label="03b · Settings — “Why this matters” expanded" width={W} height={H}><Screen3SettingsExpanded/></DCArtboard>
+          <DCArtboard id="s03c" label="03c · Settings — dark" width={W} height={H}><Screen3Settings dark/></DCArtboard>
+          <DCArtboard id="s04"  label="04 · System note · settings changed" width={W} height={H}><Screen4SystemMsg/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="infer" title="Inference" subtitle="Read the chat. Propose. Make every guess correctable.">
+          <DCArtboard id="s05" label="05 · High-confidence inference card" width={W} height={H}><Screen5Inference/></DCArtboard>
+          <DCArtboard id="s06" label="06 · Low-confidence fallback" width={W} height={H}><Screen6Fallback/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="narrow" title="Narrowing" subtitle="One question per bubble. Answers do visible work.">
+          <DCArtboard id="s07" label="07 · Cuisine · 2 of 4 responded" width={W} height={H}><Screen7Cuisine/></DCArtboard>
+          <DCArtboard id="s08" label="08 · Where from · 4 of 4 responded" width={W} height={H}><Screen8Location/></DCArtboard>
+          <DCArtboard id="s09" label="09 · Midpoint computation · showing the work" width={W} height={H}><Screen9Midpoint/></DCArtboard>
+          <DCArtboard id="s10" label="10 · Time · 2–2 split → resolution" width={W} height={H}><Screen10Time/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="compare" title="Comparison & plan" subtitle="Compact bubble in chat → expanded sheet → plan object.">
+          <DCArtboard id="s11a" label="11a · Comparison — compact bubble" width={W} height={H}><Screen11Compact/></DCArtboard>
+          <DCArtboard id="s11b" label="11b · Comparison — expanded sheet (dark)" width={W} height={H}><Screen11Expanded/></DCArtboard>
+          <DCArtboard id="s12"  label="12 · Plan object — expanded (dark)" width={W} height={H}><Screen12Plan/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="close" title="Close" subtitle="Booking summary, weekly nudge in a different scenario, and the dismissal.">
+          <DCArtboard id="s13" label="13 · Booking summary bubble" width={W} height={H}><Screen13Booking/></DCArtboard>
+          <DCArtboard id="s14" label="14 · Weekly nudge — fall trip" width={W} height={H}><Screen14Nudge/></DCArtboard>
+          <DCArtboard id="s15" label="15 · Dismissal · Alfie goes quiet" width={W} height={H}><Screen15Dismissal/></DCArtboard>
+        </DCSection>
+      </DesignCanvas>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
